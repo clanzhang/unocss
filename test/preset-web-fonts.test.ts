@@ -316,4 +316,36 @@ it('with presetWind4', async () => {
   const { css } = await uno.generate('font-custom')
 
   expect(css).toMatchSnapshot()
+  it('web-fonts array options: shared options taken from the first entry', async () => {
+    const uno = await createGenerator({
+      presets: [
+        presetMini({ preflight: false }),
+        presetWebFonts([
+          {
+            provider: 'google',
+            inlineImports: false, // Shared config: placed in the first entry
+            fonts: {
+              sans: 'Roboto',
+            },
+          },
+          {
+            provider: 'bunny',
+            // Omit inlineImports here to verify it correctly inherits the false value from the first entry
+            fonts: {
+              serif: 'Merriweather',
+            },
+          },
+        ]),
+      ],
+    })
+
+    const { css } = await uno.generate(new Set(['font-sans', 'font-serif']))
+
+    // Verify both providers' fonts generate @import statements (proving inlineImports: false applies globally)
+    expect(css).toContain('@import url(\'https://fonts.googleapis.com/css2?family=Roboto')
+    expect(css).toContain('@import url(\'https://fonts.bunny.net/css?family=Merriweather')
+
+    // Verify no inline @font-face is generated (if inlineImports wasn't effective, inline fonts would be generated)
+    expect(css).not.toMatch(/@font-face\s*\{[^}]*font-family:\s*['"]Roboto['"]/)
+  })
 })
